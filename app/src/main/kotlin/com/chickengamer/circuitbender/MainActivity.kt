@@ -44,7 +44,6 @@ import com.chickengamer.circuitbender.core.Photo
 import com.chickengamer.circuitbender.core.Pipeline
 import com.chickengamer.circuitbender.core.PipelineSettings
 import com.chickengamer.circuitbender.core.Quality
-import com.chickengamer.circuitbender.core.Resolution
 import com.chickengamer.circuitbender.core.YuvPlanes
 import java.io.File
 import java.time.LocalDateTime
@@ -58,7 +57,7 @@ import kotlin.math.abs
  * turns to stay upright, and the round buttons turn in place.
  */
 class MainActivity : ComponentActivity() {
-    private enum class Tab(val title: String) { VHS("VHS"), BEND("Bend"), DITHER("Dither") }
+    private enum class Tab(val title: String) { VHS("VHS"), LOOKS("Looks") }
 
     // --- Effect settings (read by the camera thread) ---------------------------
     @Volatile private var vhsOn = true
@@ -70,20 +69,13 @@ class MainActivity : ComponentActivity() {
     @Volatile private var soft = 0.45f
     @Volatile private var glow = 0.5f
 
-    @Volatile private var bendOn = false
-    @Volatile private var noise = 0.3f
-    @Volatile private var tear = 0.1f
-    @Volatile private var colour = 0f
-    @Volatile private var memory = 0f
-    @Volatile private var roll = 0f
-    @Volatile private var blocks = 0f
-
-    @Volatile private var ditherOn = false
-    @Volatile private var style = 1f / 11 // Bayer 4x4
-    @Volatile private var colours = 1f / 18 // 27 natural colours
-    @Volatile private var pixel = Resolution.CAMCORDER.ordinal / (Resolution.entries.size - 1f)
-    @Volatile private var contrast = 0.5f
-    @Volatile private var brightness = 0.5f
+    private enum class TapeLook(val title: String) {
+        VHS_SP("VHS SP"), VHS_EP("VHS EP"), VHS_PAL("VHS PAL"), GENERATION("Generation"),
+        GENERATION_LOSS("Generation Loss"), CLEAN("Clean"), TV("CRT TV"), BROKE("Broke"),
+        SKYLINE("Skyline"), SHARP_VISION("SharpVision"), SUPER8("Super 8 Pro"),
+        MINIDV("MiniDV"), MINIDV_INTERLACED("MiniDV Interlaced"), VIDEO8("Video8"), NIGHTSHOT("NightShot")
+    }
+    @Volatile private var activeLook = TapeLook.VHS_SP
 
     @Volatile private var battery = 3
     /** How the phone is held: 0, 90, 180 or 270 degrees clockwise from upright. */
@@ -246,17 +238,9 @@ class MainActivity : ComponentActivity() {
     private fun <T> pick(options: List<T>, k: Float): T = options[(k.coerceIn(0f, 1f) * (options.size - 1) + 0.5f).toInt()]
 
     private fun settings(rotation: Int) = PipelineSettings(
-        resolution = Knobs.pixel(pixel),
         portrait = rotation % 180 == 0,
         vhsEnabled = vhsOn,
         vhs = Knobs.vhs(wear, bleed, soft, glow),
-        bendEnabled = bendOn,
-        bend = Knobs.bend(noise, tear, colour, memory, roll, blocks),
-        ditherEnabled = ditherOn,
-        algorithm = Knobs.ditherStyle(style),
-        palette = Knobs.palette(colours),
-        ditherContrast = Knobs.contrast(contrast),
-        ditherBrightness = Knobs.brightness(brightness),
         quality = pick(Quality.entries, quality),
     )
 
@@ -301,7 +285,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         val shown = pipeline.process(px, s, osd, frame++, clean = takePhoto || recording, keepOverlay = overlayInPhotos)
-        val smooth = !s.ditherEnabled
+        val smooth = true
         viewfinder.post(shown, w, h, s.displayWidth, s.displayHeight, smooth, held)
 
         if (recording) {
@@ -421,9 +405,11 @@ class MainActivity : ComponentActivity() {
         for (tab in Tab.entries) {
             val chip = Retro.chip(this, tab.title) {}
             chip.setOnClickListener {
-                setOn(tab, !isOn(tab))
-                paintChips()
-                if (sheet != null) openSheet(sheetTab)
+                if (tab == Tab.LOOKS) openSheet(Tab.LOOKS) else {
+                    setOn(tab, !isOn(tab))
+                    paintChips()
+                    if (sheet != null) openSheet(sheetTab)
+                }
             }
             chip.setOnLongClickListener {
                 openSheet(tab)
@@ -537,18 +523,33 @@ class MainActivity : ComponentActivity() {
         paintMode()
     }
 
-    private fun isOn(tab: Tab) = when (tab) {
-        Tab.VHS -> vhsOn
-        Tab.BEND -> bendOn
-        Tab.DITHER -> ditherOn
-    }
+    private fun isOn(tab: Tab) = tab == Tab.VHS && vhsOn
 
     private fun setOn(tab: Tab, on: Boolean) {
-        when (tab) {
-            Tab.VHS -> vhsOn = on
-            Tab.BEND -> bendOn = on
-            Tab.DITHER -> ditherOn = on
+        if (tab == Tab.VHS) vhsOn = on
+    }
+
+    private fun applyLook(look: TapeLook) {
+        activeLook = look
+        when (look) {
+            TapeLook.VHS_SP -> { quality = 0.5f; wear = 0.25f; bleed = 0.45f; soft = 0.45f; glow = 0.5f; vhsOn = true }
+            TapeLook.VHS_EP -> { quality = 0.25f; wear = 0.75f; bleed = 0.7f; soft = 0.8f; glow = 0.65f; vhsOn = true }
+            TapeLook.VHS_PAL -> { quality = 0.5f; wear = 0.18f; bleed = 0.35f; soft = 0.35f; glow = 0.35f; vhsOn = true }
+            TapeLook.GENERATION -> { quality = 0.25f; wear = 0.48f; bleed = 0.62f; soft = 0.58f; glow = 0.42f; vhsOn = true }
+            TapeLook.GENERATION_LOSS -> { quality = 0.0f; wear = 0.92f; bleed = 0.9f; soft = 0.95f; glow = 0.7f; vhsOn = true }
+            TapeLook.CLEAN -> { quality = 1f; wear = 0f; bleed = 0.15f; soft = 0.05f; glow = 0.05f; vhsOn = false }
+            TapeLook.TV -> { quality = 0.25f; wear = 0.35f; bleed = 0.5f; soft = 0.6f; glow = 0.75f; vhsOn = true }
+            TapeLook.BROKE -> { quality = 0.0f; wear = 0.85f; bleed = 0.72f; soft = 0.78f; glow = 0.55f; vhsOn = true }
+            TapeLook.SKYLINE -> { quality = 0.75f; wear = 0.12f; bleed = 0.28f; soft = 0.22f; glow = 0.9f; vhsOn = true }
+            TapeLook.SHARP_VISION -> { quality = 1f; wear = 0.02f; bleed = 0.12f; soft = 0.02f; glow = 0.1f; vhsOn = true }
+            TapeLook.SUPER8 -> { quality = 0.5f; wear = 0.2f; bleed = 0.12f; soft = 0.42f; glow = 0.82f; vhsOn = true }
+            TapeLook.MINIDV -> { quality = 1f; wear = 0.03f; bleed = 0.08f; soft = 0.08f; glow = 0.08f; vhsOn = true }
+            TapeLook.MINIDV_INTERLACED -> { quality = 0.85f; wear = 0.1f; bleed = 0.16f; soft = 0.16f; glow = 0.12f; vhsOn = true }
+            TapeLook.VIDEO8 -> { quality = 0.5f; wear = 0.32f; bleed = 0.48f; soft = 0.5f; glow = 0.55f; vhsOn = true }
+            TapeLook.NIGHTSHOT -> { quality = 0.5f; wear = 0.22f; bleed = 0.05f; soft = 0.28f; glow = 0.28f; vhsOn = true }
         }
+        paintChips()
+        if (sheet != null) openSheet(Tab.LOOKS)
     }
 
     private fun showReadout(text: String) {
@@ -781,6 +782,7 @@ class MainActivity : ComponentActivity() {
         fun paintToggle() {
             toggle.text = if (isOn(tab)) "On" else "Off"
             Retro.paintChip(toggle, isOn(tab))
+            toggle.visibility = if (tab == Tab.VHS) View.VISIBLE else View.GONE
         }
         toggle.setOnClickListener {
             setOn(tab, !isOn(tab))
@@ -817,20 +819,20 @@ class MainActivity : ComponentActivity() {
                 switch("REC & date shown", "REC & date hidden", { overlayOn }) { overlayOn = it }
                 switch("REC & date in photos", "REC & date not in photos", { overlayInPhotos }) { overlayInPhotos = it }
             }
-            Tab.BEND -> {
-                knobs.addView(Retro.slider(this, "Noise", noise, Retro::percent) { noise = it })
-                knobs.addView(Retro.slider(this, "Tear", tear, Retro::percent) { tear = it })
-                knobs.addView(Retro.slider(this, "Colour", colour, Retro::percent) { colour = it })
-                knobs.addView(Retro.slider(this, "Memory", memory, Retro::percent) { memory = it })
-                knobs.addView(Retro.slider(this, "Roll", roll, Retro::percent) { roll = it })
-                knobs.addView(Retro.slider(this, "Blocks", blocks, Retro::percent) { blocks = it })
-            }
-            Tab.DITHER -> {
-                knobs.addView(Retro.slider(this, "Style", style, { Knobs.ditherStyle(it).label }) { style = it })
-                knobs.addView(Retro.slider(this, "Colours", colours, { Knobs.palette(it).name }) { colours = it })
-                knobs.addView(Retro.slider(this, "Pixel size", pixel, { Knobs.pixel(it).label }) { pixel = it })
-                knobs.addView(Retro.slider(this, "Contrast", contrast, { "x%.2f".format(Knobs.contrast(it)) }) { contrast = it })
-                knobs.addView(Retro.slider(this, "Brightness", brightness, { "%+d".format(Knobs.brightness(it).toInt()) }) { brightness = it })
+            Tab.LOOKS -> {
+                knobs.addView(Retro.text(this, "TAP A LOOK TO APPLY", 11f, Retro.MUTED).apply {
+                    setPadding(0, Retro.dp(this@MainActivity, 8f), 0, Retro.dp(this@MainActivity, 8f))
+                })
+                for (look in TapeLook.entries) {
+                    val item = Retro.chip(this, look.title) { }
+                    item.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                    item.text = if (look == activeLook) "✓  ${look.title}" else look.title
+                    Retro.paintChip(item, look == activeLook)
+                    knobs.addView(item, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        topMargin = Retro.dp(this@MainActivity, 4f)
+                    })
+                    item.setOnClickListener { applyLook(look) }
+                }
             }
         }
         val scroll = ScrollView(this).apply { addView(knobs) }

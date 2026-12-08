@@ -29,7 +29,7 @@ internal object Parallel {
     /**
      * Off runs everything on the calling thread. The Android app turns it
      * off: measured on a phone (Benchmark.kt), handing rows to other cores
-     * cost more than it saved at every frame size - a 640x480 dither-plus-tape
+     * cost more than it saved at every frame size - a 640x480 multi-effect
      * frame took 43 ms threaded and 33 ms on one thread - and one busy core
      * runs far cooler than four.
      */

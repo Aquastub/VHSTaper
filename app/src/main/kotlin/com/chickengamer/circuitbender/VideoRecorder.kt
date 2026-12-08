@@ -47,8 +47,7 @@ class VideoRecorder(val width: Int, val height: Int, val file: File, withAudio: 
 
     /**
      * Draw one frame at its display shape [displayW]:[displayH], letterboxed
-     * if that differs from the video's; [smooth] for analog, hard-edged for
-     * dither.
+     * if that differs from the video's; [smooth] keeps analog edges natural.
      */
     fun addFrame(frame: Bitmap, displayW: Int, displayH: Int, smooth: Boolean) {
         val canvas = surface.lockHardwareCanvas()

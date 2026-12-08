@@ -145,78 +145,44 @@ enum class Quality(val samples: Int, val label: String) {
     SHARP(640, "Sharp"),
 }
 
-/** Working "sensor" sizes. */
-enum class Resolution(val width: Int, val height: Int, val label: String) {
-    LARGE(640, 480, "640x480"),
-    BIG(480, 360, "480x360"),
-    CAMCORDER(320, 240, "320x240"),
-    MID(240, 180, "240x180"),
-    LOFI(160, 120, "160x120"),
-    GAME_BOY(128, 112, "128x112 Game Boy"),
-    TINY(96, 72, "96x72"),
-    MICRO(64, 48, "64x48"),
-}
-
 data class PipelineSettings(
-    val resolution: Resolution = Resolution.CAMCORDER,
     val vhsEnabled: Boolean = true,
     val vhs: VhsSettings = VhsSettings(),
-    val bendEnabled: Boolean = false,
-    val bend: BendSettings = BendSettings(),
-    val ditherEnabled: Boolean = false,
-    val algorithm: DitherAlgorithm = DitherAlgorithm.BAYER_4,
-    val palette: Palette = Palettes.GAME_BOY,
     val portrait: Boolean = false,
-    val ditherContrast: Float = 1f,
     val quality: Quality = Quality.VHS_SP,
-    val ditherBrightness: Float = 0f,
 ) {
-    /**
-     * Dithered frames are square pixels at the chosen [resolution]. The
-     * camcorder frame is analog: [quality] samples along each of 480 lines
-     * (VHS SP is ~330 x 480), so its samples are wider than its lines. Held
-     * upright the picture is 3:4 and each line is 3/4 as long.
-     */
+    /** VHS camcorder sampling: quality samples across 480 scan lines. */
     val width: Int
-        get() = when {
-            ditherEnabled -> if (portrait) resolution.height else resolution.width
-            portrait -> quality.samples * 3 / 4
-            else -> quality.samples
-        }
+        get() = if (portrait) quality.samples * 3 / 4 else quality.samples
     val height: Int
-        get() = when {
-            ditherEnabled -> if (portrait) resolution.width else resolution.height
-            portrait -> 640
-            else -> 480
-        }
+        get() = 480
 
     /**
      * Pixel height in the overlay's terms: the analog frame always has 480
      * lines for 240 OSD rows, so its rows are drawn twice as tall.
      */
-    val pixelAspect: Int get() = if (ditherEnabled) 1 else 2
+    val pixelAspect: Int get() = 2
 
     /** The picture's shape on screen and in saved photos. */
-    val displayWidth: Int get() = if (ditherEnabled) width else if (portrait) 3 else 4
-    val displayHeight: Int get() = if (ditherEnabled) height else if (portrait) 4 else 3
+    val displayWidth: Int get() = if (portrait) 3 else 4
+    val displayHeight: Int get() = if (portrait) 4 else 3
 }
 
 class Photo(val width: Int, val height: Int, val pixels: IntArray)
 
 /**
- * camera -> bend -> overlay -> VHS -> dither.
+ * camera -> REC/date overlay -> VHS tape processing.
  * The camcorder overlay goes in before the tape so it gets the same look as
  * the picture, but only on the viewfinder copy: the clean copy, used for
  * photos and video, never has it.
  */
 class Pipeline(private val seed: Long = 1) {
-    private val bend = BendEngine(seed)
     private var clean: IntArray? = null
     private var cleanW = 0
     private var cleanH = 0
     private var displayW = 4
     private var displayH = 3
-    private var smooth = true
+
 
     /**
      * Picture buffers kept between frames: at 640x480 each is over a
@@ -251,58 +217,37 @@ class Pipeline(private val seed: Long = 1) {
         parity = 1 - parity
         val set = "p$parity"
 
-        val bent = if (settings.bendEnabled) bend.process(src, w, h, settings.bend, frame) else src
         val preview = if (osd != null) {
             val withOverlay = buffer("$set-overlay", n)
-            System.arraycopy(bent, 0, withOverlay, 0, n)
+            System.arraycopy(src, 0, withOverlay, 0, n)
             Osd.drawStamp(withOverlay, w, h, osd, aspect = settings.pixelAspect)
             Osd.drawViewfinder(withOverlay, w, h, osd, aspect = settings.pixelAspect)
             finish(withOverlay, settings, w, h, frame, set)
         } else {
-            finish(bent, settings, w, h, frame, set)
+            finish(src, settings, w, h, frame, set)
         }
         this.clean = when {
             !clean -> null
             osd == null || keepOverlay -> preview
-            else -> finish(bent, settings, w, h, frame, "clean")
+            else -> finish(src, settings, w, h, frame, "clean")
         }
         cleanW = w
         cleanH = h
         displayW = settings.displayWidth
         displayH = settings.displayHeight
-        smooth = !settings.ditherEnabled
         return if (preview === src) preview.copyOf() else preview
     }
 
     private fun finish(px: IntArray, settings: PipelineSettings, w: Int, h: Int, frame: Long, set: String): IntArray {
         val n = w * h
         var out = px
-        if (settings.vhsEnabled) {
-            // Tape carries ~320 samples a line however fine the dither grid is,
-            // so above that run it at tape resolution and scale smoothly back.
-            val tw = if (w >= h) 320 else 240
-            if (settings.ditherEnabled && w > tw) {
-                val th = h * tw / w
-                val small = Resample.bilinear(out, w, h, tw, th, buffer("$set-tape-in", tw * th))
-                val taped = Vhs.process(small, tw, th, scaledVhs(settings.vhs, tw, th), seed, frame, buffer("$set-tape-out", tw * th))
-                out = Resample.bilinear(taped, tw, th, w, h, buffer("$set-vhs", n))
-            } else {
-                out = Vhs.process(out, w, h, scaledVhs(settings.vhs, w, h), seed, frame, buffer("$set-vhs", n))
-            }
-        }
-        if (settings.ditherEnabled) {
-            if (settings.ditherContrast != 1f || settings.ditherBrightness != 0f) {
-                out = tone(out, settings.ditherContrast, settings.ditherBrightness, buffer("$set-tone", n))
-            }
-            out = Dither.apply(out, w, h, settings.algorithm, settings.palette, buffer("$set-dither", n))
-        }
-        return out
+        if (!settings.vhsEnabled) return out
+        return Vhs.process(out, w, h, scaledVhs(settings.vhs, w, h), seed, frame, buffer("$set-vhs", n))
     }
 
     /**
      * The last overlay-free frame at its true shape with [longSide] pixels on
-     * the long edge: smoothly resampled for the analog camcorder picture,
-     * hard-edged for dither.
+     * the long edge: smoothly resampled for the analog camcorder picture.
      */
     fun capturePhoto(longSide: Int): Photo {
         val src = clean ?: return Photo(0, 0, IntArray(0))
@@ -315,20 +260,10 @@ class Pipeline(private val seed: Long = 1) {
             h = longSide
             w = longSide * displayW / displayH
         }
-        val px = if (smooth) Resample.bilinear(src, cleanW, cleanH, w, h) else Resample.nearest(src, cleanW, cleanH, w, h)
-        return Photo(w, h, px)
+        return Photo(w, h, Resample.bilinear(src, cleanW, cleanH, w, h))
     }
 
-    private fun tone(px: IntArray, c: Float, b: Float, dst: IntArray): IntArray {
-        fun ch(v: Int) = ((v - 128) * c + 128f + b).toInt().coerceIn(0, 255)
-        for (i in px.indices) {
-            val p = px[i]
-            dst[i] = (0xFF shl 24) or (ch((p shr 16) and 0xFF) shl 16) or (ch((p shr 8) and 0xFF) shl 8) or ch(p and 0xFF)
-        }
-        return dst
-    }
-
-    /** The last overlay-free frame (see [process]), scaled up by [scale] with hard pixel edges. */
+    /** The last overlay-free frame (see [process]), scaled up by [scale]. */
     fun capture(scale: Int): Photo {
         val src = clean ?: return Photo(0, 0, IntArray(0))
         // At scale 1 hand over the frame itself (valid until the next
