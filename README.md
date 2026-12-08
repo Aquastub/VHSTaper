@@ -33,4 +33,3 @@ Photos are saved as PNG in `Pictures/CircuitBender`; videos are saved as MP4 in 
 ```
 
 `core/` contains the platform-independent VHS signal processing. `app/` contains the Android camera, UI, and media capture code.
-e

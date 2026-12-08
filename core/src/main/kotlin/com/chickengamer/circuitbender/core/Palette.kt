@@ -9,7 +9,7 @@ internal fun luma(c: Int): Float =
     0.299f * ((c shr 16) and 0xFF) + 0.587f * ((c shr 8) and 0xFF) + 0.114f * (c and 0xFF)
 
 object Palettes {
-    private fun rgb(hex: Int) = hex or (0xFF shl 24)
+    internal fun rgb(hex: Int) = hex or (0xFF shl 24)
     val ONE_BIT = Palette("1-bit", intArrayOf(rgb(0x000000), rgb(0xFFFFFF)))
     val GAME_BOY = Palette("Game Boy", intArrayOf(rgb(0x0F380F), rgb(0x306230), rgb(0x8BAC0F), rgb(0x9BBC0F)))
     val PICO_8 = Palette("PICO-8", intArrayOf(
