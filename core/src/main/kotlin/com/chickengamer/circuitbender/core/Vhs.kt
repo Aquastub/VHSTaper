@@ -150,7 +150,7 @@ object Vhs {
      * would otherwise allocate megabytes per frame, and on a phone that
      * garbage costs stutter and heat. Every user overwrites what it reads.
      */
-    private val pool = ThreadLocal.withInitial { arrayOfNulls<FloatArray>(6) }
+    private val pool = ThreadLocal.withInitial { arrayOfNulls<FloatArray>(14) }
 
     private fun scratch(slot: Int, size: Int): FloatArray {
         val slots = pool.get()
@@ -169,8 +169,8 @@ object Vhs {
 
     /** Luma: gentle low-pass, then peaking against a wider blur, then the highlight knee. */
     private fun luma(yp: FloatArray, w: Int, from: Int, to: Int, s: VhsSettings) {
-        val line = FloatArray(w)
-        val tmp = FloatArray(w)
+        val line = scratch(6, w)
+        val tmp = scratch(7, w)
         val keep = 1 - s.lumaSmear
         val side = s.lumaSmear * 0.25f
         val mid = s.lumaSmear * 0.5f
@@ -204,13 +204,15 @@ object Vhs {
      * so far.
      */
     private fun ccdSmear(yp: FloatArray, src: IntArray, w: Int, h: Int, k: Float) {
-        val excess = FloatArray(w)
+        val excess = scratch(8, w)
+        excess.fill(0f, 0, w)
         for (y in 0 until h) {
             val o = y * w
             for (x in 0 until w) excess[x] += maxOf(0f, luma(src[o + x]) - CLIP)
         }
         if (excess.all { it <= 0f }) return
-        val add = FloatArray(w) { if (excess[it] > 0f) minOf(SMEAR_CAP, k * excess[it] * 0.5f) else 0f }
+        val add = scratch(9, w)
+        for (x in 0 until w) add[x] = if (excess[x] > 0f) minOf(SMEAR_CAP, k * excess[x] * 0.5f) else 0f
         Parallel.rows(h) { from, to ->
             for (y in from until to) {
                 val o = y * w
@@ -264,7 +266,7 @@ object Vhs {
         val smooth = scratch(5, samples * h)
         // Pass 1: decimate each line to ~40 samples and low-pass them.
         Parallel.rows(h) { from, to ->
-            val dec = FloatArray(samples)
+            val dec = scratch(10, samples)
             for (y in from until to) {
                 val o = y * w
                 for (i in 0 until samples) {
@@ -288,7 +290,7 @@ object Vhs {
         val maxP = (samples - 1).toFloat()
         val inv = 1f / d
         Parallel.rows(h) { from, to ->
-            val row = FloatArray(samples)
+            val row = scratch(11, samples)
             for (y in from until to) {
                 val so = y * samples
                 val po = if (y > 0) so - samples else so
@@ -427,7 +429,7 @@ object Vhs {
         val phase = rnd.nextFloat() * 2 * PI.toFloat()
         val phase2 = rnd.nextFloat() * 2 * PI.toFloat()
         var walk = 0f
-        val offsets = FloatArray(h)
+        val offsets = scratch(12, h)
         for (y in 0 until h) {
             walk = walk * 0.8f + (rnd.nextFloat() - 0.5f) * 0.6f
             val t = y.toFloat() / maxOf(1, h)
@@ -435,7 +437,7 @@ object Vhs {
                 if (y % 2 == 1) field else 0f
         }
         Parallel.rows(h) { from, to ->
-            val buf = FloatArray(w)
+            val buf = scratch(13, w)
             for (y in from until to) {
                 shiftLine(yp, y * w, w, offsets[y], buf, null)
                 shiftLine(up, y * w, w, offsets[y], buf, null)
@@ -448,7 +450,7 @@ object Vhs {
     private fun tracking(yp: FloatArray, up: FloatArray, vp: FloatArray, w: Int, h: Int, amount: Float, frame: Long, rnd: Random) {
         val band = maxOf(1, (12 * h / 240f * (0.5f + amount)).roundToInt())
         val y0 = Math.floorMod(h - (frame * 3).toInt(), h + band) - band
-        val buf = FloatArray(w)
+        val buf = scratch(13, w)
         for (k in 0 until band) {
             val y = y0 + k
             if (y !in 0 until h) continue
@@ -472,7 +474,7 @@ object Vhs {
      */
     private fun headSwitch(yp: FloatArray, up: FloatArray, vp: FloatArray, w: Int, h: Int, lines: Int, rnd: Random) {
         val band = minOf(lines, h)
-        val buf = FloatArray(w)
+        val buf = scratch(13, w)
         val bounce = 1f + rnd.nextFloat() * 0.6f
         for (k in 0 until band) {
             val y = h - band + k
