@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class V8Test {
     @Test
-    fun \`chroma line faults leave luma bytes untouched\`() {
+    fun `chroma line faults leave luma bytes untouched`() {
         val width = 32
         val height = 8
         val grey = IntArray(width * height) { index ->
@@ -26,7 +26,7 @@ class V8Test {
     }
 
     @Test
-    fun \`data line fault changes the selected bit on every byte\`() {
+    fun `data line fault changes the selected bit on every byte`() {
         val bytes = ByteArray(64) { 0 }
         val lines = List(8) { bit ->
             if (bit == 2) DataLine(LineMode.HIGH, pot = 0f) else DataLine()
@@ -36,7 +36,7 @@ class V8Test {
     }
 
     @Test
-    fun \`neutral bend settings leave the frame unchanged\`() {
+    fun `neutral bend settings leave the frame unchanged`() {
         val width = 32
         val height = 24
         val src = IntArray(width * height) { index -> 0xFF000000.toInt() or (index * 7919 and 0xFFFFFF) }
