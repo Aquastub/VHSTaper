@@ -7,7 +7,7 @@ import kotlin.test.assertSame
 
 class V6Test {
     @Test
-    fun \`VHS processor reuses a caller supplied output buffer\`() {
+    fun `VHS processor reuses a caller supplied output buffer`() {
         val width = 160
         val height = 120
         val src = IntArray(width * height) { index ->
@@ -28,7 +28,7 @@ class V6Test {
     }
 
     @Test
-    fun \`default output buffers are independent\`() {
+    fun `default output buffers are independent`() {
         val src = IntArray(64 * 48) { 0xFF808080.toInt() }
         val settings = VhsSettings().noiseless()
         val first = Vhs.process(src, 64, 48, settings, 1, 0)
