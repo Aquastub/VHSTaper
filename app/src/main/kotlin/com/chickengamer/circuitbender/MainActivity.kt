@@ -45,6 +45,7 @@ import com.chickengamer.circuitbender.core.Pipeline
 import com.chickengamer.circuitbender.core.PipelineSettings
 import com.chickengamer.circuitbender.core.Quality
 import com.chickengamer.circuitbender.core.YuvPlanes
+import com.chickengamer.circuitbender.core.VhsSettings
 import java.io.File
 import java.time.LocalDateTime
 import java.util.concurrent.Executors
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
     @Volatile private var bleed = 0.45f
     @Volatile private var soft = 0.45f
     @Volatile private var glow = 0.5f
+    @Volatile private var tapeSpeed = "SP"
 
     private enum class TapeLook(val title: String) {
         VHS_SP("VHS SP"), VHS_EP("VHS EP"), VHS_PAL("VHS PAL"), GENERATION("Generation"),
@@ -237,12 +239,26 @@ class MainActivity : ComponentActivity() {
 
     private fun <T> pick(options: List<T>, k: Float): T = options[(k.coerceIn(0f, 1f) * (options.size - 1) + 0.5f).toInt()]
 
-    private fun settings(rotation: Int) = PipelineSettings(
-        portrait = rotation % 180 == 0,
-        vhsEnabled = vhsOn,
-        vhs = Knobs.vhs(wear, bleed, soft, glow),
-        quality = pick(Quality.entries, quality),
-    )
+    private fun settings(rotation: Int): PipelineSettings {
+        val controls = Knobs.vhs(wear, bleed, soft, glow)
+        val tape = VhsSettings.forSpeed(tapeSpeed)
+        val signal = controls.copy(
+            lumaSmear = maxOf(controls.lumaSmear, tape.lumaSmear),
+            chromaDivisor = maxOf(controls.chromaDivisor, tape.chromaDivisor),
+            saturation = minOf(controls.saturation, tape.saturation),
+            lumaNoise = maxOf(controls.lumaNoise, tape.lumaNoise),
+            chromaNoise = maxOf(controls.chromaNoise, tape.chromaNoise),
+            snow = maxOf(controls.snow, tape.snow),
+            dropouts = maxOf(controls.dropouts, tape.dropouts),
+            jitterPx = maxOf(controls.jitterPx, tape.jitterPx),
+        )
+        return PipelineSettings(
+            portrait = rotation % 180 == 0,
+            vhsEnabled = vhsOn,
+            vhs = signal,
+            quality = pick(Quality.entries, quality),
+        )
+    }
 
     private fun onFrame(planes: YuvPlanes, sensorRotation: Int) {
         // Skip frames the pacer says to, unless a photo is waiting.
@@ -278,7 +294,7 @@ class MainActivity : ComponentActivity() {
             OsdState(
                 recording = recording,
                 blinkOn = (now / 500) % 2 == 0L,
-                tapeSpeed = "SP",
+                tapeSpeed = tapeSpeed,
                 battery = battery,
                 counterSeconds = if (recording) (now - recordStartedAt) / 1000 else 0,
                 dateTime = LocalDateTime.now(),
@@ -811,6 +827,33 @@ class MainActivity : ComponentActivity() {
         }
         when (tab) {
             Tab.VHS -> {
+                knobs.addView(Retro.text(this, "TAPE SPEED", 11f, Retro.MUTED).apply {
+                    setPadding(0, Retro.dp(this@MainActivity, 10f), 0, Retro.dp(this@MainActivity, 4f))
+                })
+                val speedRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                for (speed in listOf("SP", "LP", "EP")) {
+                    val chip = Retro.chip(this, speed) {}
+                    chip.tag = speed
+                    fun paintSpeed() {
+                        val selected = tapeSpeed == speed
+                        chip.text = if (selected) "✓  $speed" else speed
+                        Retro.paintChip(chip, selected)
+                    }
+                    chip.setOnClickListener {
+                        tapeSpeed = speed
+                        for (i in 0 until speedRow.childCount) {
+                            val item = speedRow.getChildAt(i) as TextView
+                            val selected = item.tag == tapeSpeed
+                            item.text = if (selected) "✓  ${item.tag}" else item.tag.toString()
+                            Retro.paintChip(item, selected)
+                        }
+                    }
+                    paintSpeed()
+                    speedRow.addView(chip, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = Retro.dp(this@MainActivity, 6f)
+                    })
+                }
+                knobs.addView(speedRow)
                 knobs.addView(Retro.slider(this, "Camera quality", quality, { pick(Quality.entries, it).let { q -> "${q.label} · ${q.samples}" } }) { quality = it })
                 knobs.addView(Retro.slider(this, "Wear", wear, Retro::percent) { wear = it })
                 knobs.addView(Retro.slider(this, "Colour bleed", bleed, Retro::percent) { bleed = it })
