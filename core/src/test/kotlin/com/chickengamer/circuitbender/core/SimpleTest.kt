@@ -29,7 +29,7 @@ class SimpleTest {
     } / a.size
 
     @Test
-    fun \`photos have no overlay\`() {
+    fun `photos have no overlay`() {
         val settings = PipelineSettings()
         val src = chart(settings.width, settings.height)
         val withOverlay = Pipeline(9)
@@ -44,7 +44,7 @@ class SimpleTest {
     }
 
     @Test
-    fun \`overlay goes through the tape filter\`() {
+    fun `overlay goes through the tape filter`() {
         val settings = PipelineSettings()
         val w = settings.width
         val h = settings.height
@@ -62,7 +62,7 @@ class SimpleTest {
     }
 
     @Test
-    fun \`portrait frames stay upright and capture at display aspect\`() {
+    fun `portrait frames stay upright and capture at display aspect`() {
         val settings = PipelineSettings(portrait = true)
         assertEquals(240, settings.width)
         assertEquals(480, settings.height)
@@ -87,7 +87,7 @@ class SimpleTest {
     }
 
     @Test
-    fun \`date and time never overlap\`() {
+    fun `date and time never overlap`() {
         val sizes = listOf(
             Triple(320, 240, 1), Triple(160, 120, 1), Triple(128, 112, 1),
             Triple(240, 640, 2), Triple(64, 48, 1), Triple(320, 480, 2),
