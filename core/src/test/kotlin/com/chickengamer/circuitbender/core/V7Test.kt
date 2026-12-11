@@ -6,7 +6,7 @@ import kotlin.test.assertTrue
 
 class V7Test {
     @Test
-    fun \`same seed and frame produce identical tape noise\`() {
+    fun `same seed and frame produce identical tape noise`() {
         val width = 160
         val height = 120
         val src = IntArray(width * height) { index ->
