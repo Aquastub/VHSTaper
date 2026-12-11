@@ -6,7 +6,7 @@ import kotlin.test.assertTrue
 
 class V4Test {
     @Test
-    fun \`quality selects real camcorder sample widths\`() {
+    fun `quality selects real camcorder sample widths`() {
         assertEquals(listOf(160, 240, 320, 480, 640), Quality.entries.map { it.samples })
         for (quality in Quality.entries) {
             val landscape = PipelineSettings(quality = quality)
@@ -22,7 +22,7 @@ class V4Test {
     }
 
     @Test
-    fun \`camera sampler respects padded YUV plane strides\`() {
+    fun `camera sampler respects padded YUV plane strides`() {
         val w = 64
         val h = 48
         val yStride = 80
