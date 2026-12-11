@@ -10,7 +10,7 @@ class V3Test {
     private fun y(c: Int) = luma(c).toDouble()
 
     @Test
-    fun \`camcorder pipeline uses analog frame dimensions\`() {
+    fun `camcorder pipeline uses analog frame dimensions`() {
         val settings = PipelineSettings()
         assertEquals(320, settings.width)
         assertEquals(480, settings.height)
@@ -22,7 +22,7 @@ class V3Test {
     }
 
     @Test
-    fun \`blacks lift and whites roll off\`() {
+    fun `blacks lift and whites roll off`() {
         val clean = VhsSettings().noiseless()
         val black = Vhs.process(IntArray(64 * 48) { rgb(0) }, 64, 48, clean, 1, 0)
         val white = Vhs.process(IntArray(64 * 48) { rgb(255) }, 64, 48, clean, 1, 0)
@@ -33,7 +33,7 @@ class V3Test {
     }
 
     @Test
-    fun \`bright lights glow into nearby dark pixels\`() {
+    fun `bright lights glow into nearby dark pixels`() {
         val w = 64
         val h = 48
         val src = IntArray(w * h) { rgb(10) }
@@ -45,7 +45,7 @@ class V3Test {
     }
 
     @Test
-    fun \`grain is stronger in shadows\`() {
+    fun `grain is stronger in shadows`() {
         val w = 96
         val h = 64
         val settings = VhsSettings().noiseless().copy(lumaNoise = 0.01f)
