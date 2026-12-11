@@ -32,6 +32,6 @@ class V4Test {
         val planes = YuvPlanes(w, h, y, yStride, uv, 0, uv, 1, uvStride, 2)
         val sampled = CameraSampler.sample(planes, 0, 32, 24)
         assertEquals(32 * 24, sampled.size)
-        assertTrue(sampled.all { luma(it) in 85..95 })
+        assertTrue(sampled.all { (it and 0xFF) in 85..95 })
     }
 }
